@@ -25,6 +25,8 @@ class TWM128Dreepy(PokemonCard):
 
         self.energy = []
         self.attachment = []
+        self.evolveFrom = []
+        self.evolved = []
 
         self.attacks = [
             Attack({"name": "Petty Grudge", "damage": 10, "cost": [CardType.PSYCHIC], "text": ""}),

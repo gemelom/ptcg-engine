@@ -1,0 +1,31 @@
+Pokémon: 21
+4 Dreepy TWM 128
+4 Drakloak TWM 129
+3 Dragapult ex TWM 200
+2 Duskull SFA 18
+2 Dusclops SFA 19
+1 Dusknoir SFA 20
+2 Budew PRE 4
+1 Fezandipiti ex SFA 92
+1 Hawlucha SVI 118
+1 Bloodmoon Ursaluna ex TWM 141
+
+Trainer: 32
+4 Iono PAF 80
+4 Arven OBF 186
+2 Crispin SCR 133
+2 Boss's Orders PAL 265
+1 Jacq SVI 175
+4 Buddy-Buddy Poffin TEF 144
+3 Ultra Ball PAF 91
+2 Rare Candy PAF 89
+2 Night Stretcher SFA 61
+2 Counter Catcher PAR 160
+2 Earthen Vessel PAR 163
+1 Unfair Stamp TWM 165
+1 Rescue Board TEF 159
+2 Jamming Tower TWM 153
+
+Energy: 7
+3 Basic {R} Energy SVE 2
+4 Basic {P} Energy SVE 5

@@ -75,8 +75,13 @@ class TWM129Drakloak(PokemonCard):
                         [AttackAction(state.turn, self, attack, target) for target in targets]
                     )
 
+        player = current_player(state)
         for ability in self.ability:
-            if not self.abilityUsed and not current_player(state).onceUsedTurn[ability.name]:
+            if (
+                not self.abilityUsed
+                and not player.onceUsedTurn.get(ability.name, False)
+                and len(player.left) > 0
+            ):
                 actions.extend([UseAbilityAction(state.turn, self, ability)])
         return actions
 
@@ -92,25 +97,26 @@ class TWM129Drakloak(PokemonCard):
             # Look at top 2 cards of deck (index 0 is top)
             look_cards = player.left[:2]
 
-            tips = "You used the ability Recon Directive. You should choose 1 of two given cards and put it into your hand. Then, put the other card on the bottom of your deck."
-            actions = choose_card_actions(
-                player.id, player.id, 1, 1, look_cards, tips=tips, source=self
-            )
-            chosen_cards = yield from reduce_choose_card_actions(actions, state)
-
-            if chosen_cards and all(card in player.left for card in chosen_cards):
-                move_cards(
-                    chosen_cards,
-                    (player.id, CardPosition.LEFT),
-                    (player.id, CardPosition.HAND),
-                    state,
+            if look_cards:
+                tips = "You used the ability Recon Directive. You should choose 1 of two given cards and put it into your hand. Then, put the other card on the bottom of your deck."
+                actions = choose_card_actions(
+                    player.id, player.id, 1, 1, look_cards, tips=tips, source=self
                 )
-                # Move unchosen card to bottom of deck
-                for card in look_cards:
-                    if card not in chosen_cards and card in player.left:
-                        player.left.remove(card)
-                        player.left.append(card)
-                        for idx, c in enumerate(player.left):
-                            c.index = idx + 1
+                chosen_cards = yield from reduce_choose_card_actions(actions, state)
+
+                if chosen_cards and all(card in player.left for card in chosen_cards):
+                    move_cards(
+                        chosen_cards,
+                        (player.id, CardPosition.LEFT),
+                        (player.id, CardPosition.HAND),
+                        state,
+                    )
+                    # Move unchosen card to bottom of deck
+                    for card in look_cards:
+                        if card not in chosen_cards and card in player.left:
+                            player.left.remove(card)
+                            player.left.append(card)
+                            for idx, c in enumerate(player.left):
+                                c.index = idx + 1
 
             self.abilityUsed = True
