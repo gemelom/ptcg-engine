@@ -38,6 +38,8 @@ class TWM200DragapultEX(PokemonCard):
 
         self.energy = []
         self.attachment = []
+        self.evolveFrom = ["Drakloak", "Dreepy"]
+        self.evolved = []
 
         self.attacks = [
             Attack(
@@ -96,7 +98,7 @@ class TWM200DragapultEX(PokemonCard):
                 player = current_player(state)
                 opponent = opponent_player(state)
 
-                yield from reduce_attack_action(action, state)
+                yield from reduce_attack_action(action, state, auto_end_turn=False)
 
                 # reduce put dc effect
                 effect = Effect(1)
@@ -104,7 +106,7 @@ class TWM200DragapultEX(PokemonCard):
                     if len(opponent.bench) > 0:
                         tips = "You used the attack Phantom Dive. You may choose 1 of your opponent's benched Pokemon and put 1 damage counter on it."
                         actions = choose_card_actions(
-                            player.id, opponent.id, 1, 1, opponent.bench, tips=tips
+                            player.id, opponent.id, 1, 1, opponent.bench, tips=tips, source=self
                         )
                         chosen_card = yield from reduce_choose_card_actions(actions, state)
                         if chosen_card:
