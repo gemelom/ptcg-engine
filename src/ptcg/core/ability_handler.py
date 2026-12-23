@@ -6,22 +6,41 @@ during game actions, eliminating code duplication across reducer functions.
 """
 
 from ptcg.core.ability import PassiveAbility
-from ptcg.core.enums import AbilityTrigger
+from ptcg.core.card import ToolCard
+from ptcg.core.enums import AbilityTrigger, TrainerType
 from ptcg.utils.utils import (
     current_active,
     current_player,
     is_active_ability_suppressed,
+    is_tools_suppressed,
     opponent_all_pokemon,
 )
 
 
+def _is_tool_card(card) -> bool:
+    return isinstance(card, ToolCard) or getattr(card, "trainerType", None) == TrainerType.TOOL
+
+
+def _get_matching_passive_abilities(card, trigger: AbilityTrigger) -> list[PassiveAbility]:
+    """Return all PassiveAbility instances on ``card`` matching ``trigger``.
+
+    Supports both a list/tuple of abilities (standard on Card classes) and a
+    single PassiveAbility object.
+    """
+    ability_attr = getattr(card, "ability", None)
+    if isinstance(ability_attr, PassiveAbility):
+        abilities = [ability_attr]
+    elif isinstance(ability_attr, (list, tuple)):
+        abilities = [ab for ab in ability_attr if isinstance(ab, PassiveAbility)]
+    else:
+        return []
+
+    return [ab for ab in abilities if ab.abilityTrigger == trigger]
+
+
 def _has_passive_ability(card, trigger: AbilityTrigger) -> bool:
     """Check if a card has a passive ability with the given trigger."""
-    return (
-        hasattr(card, "ability")
-        and isinstance(getattr(card, "ability"), PassiveAbility)
-        and card.ability.abilityTrigger == trigger
-    )
+    return bool(_get_matching_passive_abilities(card, trigger))
 
 
 def trigger_passive_ability(card, action, state, trigger: AbilityTrigger) -> None:
@@ -34,11 +53,20 @@ def trigger_passive_ability(card, action, state, trigger: AbilityTrigger) -> Non
         state: Current game state
         trigger: The ability trigger type to match
     """
-    if _has_passive_ability(card, trigger):
-        card.use_ability(action, state)
-        ability_name = card.ability.name if hasattr(card.ability, "name") else "Unknown"
-        card_name = card.name if hasattr(card, "name") else "Unknown"
-        state.auto_events.append(f"Passive ability triggered: {card_name}'s {ability_name}.")
+    if _is_tool_card(card) and is_tools_suppressed(state):
+        return
+
+    matching = _get_matching_passive_abilities(card, trigger)
+    if not matching:
+        return
+
+    if not hasattr(card, "use_ability") or not callable(getattr(card, "use_ability")):
+        return
+
+    card.use_ability(action, state)
+    ability_name = matching[0].name if getattr(matching[0], "name", None) else "Unknown"
+    card_name = card.name if hasattr(card, "name") else "Unknown"
+    state.auto_events.append(f"Passive ability triggered: {card_name}'s {ability_name}.")
 
 
 def trigger_attack_abilities(action, state) -> None:
@@ -61,13 +89,19 @@ def trigger_attack_abilities(action, state) -> None:
     if not is_active_ability_suppressed(source_player, state):
         trigger_passive_ability(action.source, action, state, AbilityTrigger.ATTACKING)
 
+    tools_suppressed = is_tools_suppressed(state)
+
     # Trigger source's attachments' ATTACKING abilities
     for card in action.source.attachment:
+        if tools_suppressed and _is_tool_card(card):
+            continue
         trigger_passive_ability(card, action, state, AbilityTrigger.ATTACKING)
 
     # Trigger target's attachments' ATTACKED abilities
     if hasattr(action, "target"):
         for card in action.target.attachment:
+            if tools_suppressed and _is_tool_card(card):
+                continue
             trigger_passive_ability(card, action, state, AbilityTrigger.ATTACKED)
 
     # Trigger opponent Pokemon's ATTACKED abilities
@@ -97,8 +131,12 @@ def trigger_retreat_abilities(action, state) -> None:
     # Trigger active Pokemon's RETREAT ability
     trigger_passive_ability(current_active_pokemon, action, state, AbilityTrigger.RETREAT)
 
+    tools_suppressed = is_tools_suppressed(state)
+
     # Trigger attachments' RETREAT abilities
     for card in current_active_pokemon.attachment:
+        if tools_suppressed and _is_tool_card(card):
+            continue
         trigger_passive_ability(card, action, state, AbilityTrigger.RETREAT)
 
     # Trigger stadium's RETREAT abilities

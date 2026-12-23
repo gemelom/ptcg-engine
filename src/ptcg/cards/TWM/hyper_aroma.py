@@ -13,6 +13,8 @@ class TWM152HyperAroma(ItemCard):
         self.id = f"{self.set_name}-{self.number}"
         self.name = "Hyper Aroma"
         self.cardType = CardType.NONE
+        self.cardTag = CardTag.ACE_SPEC
+        self.is_ace_spec = True
         self.text = "Search your deck for up to 3 Stage 1 Pokémon, reveal them, and put them into your hand. Then, shuffle your deck."
 
     def get_actions(self, state):

@@ -13,6 +13,8 @@ class TEF157PrimeCatcher(ItemCard):
         self.id = f"{self.set_name}-{self.number}"
         self.name = "Prime Catcher"
         self.cardType = CardType.NONE
+        self.cardTag = CardTag.ACE_SPEC
+        self.is_ace_spec = True
         self.text = (
             "Switch in 1 of your opponent's Benched Pokémon to the Active Spot. "
             "If you do, switch your Active Pokémon with 1 of your Benched Pokémon."

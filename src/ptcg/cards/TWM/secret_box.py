@@ -1,6 +1,6 @@
 from ptcg.core.action import UseItemAction, choose_card_actions
 from ptcg.core.card import ItemCard
-from ptcg.core.enums import CardPosition, CardType, SuperType, TrainerType
+from ptcg.core.enums import CardPosition, CardTag, CardType, SuperType, TrainerType
 from ptcg.core.reducer import reduce_choose_card_actions
 from ptcg.utils.utils import current_player, move_cards, shuffle_cards
 
@@ -13,6 +13,8 @@ class TWM163SecretBox(ItemCard):
         self.id = f"{self.set_name}-{self.number}"
         self.name = "Secret Box"
         self.cardType = CardType.NONE
+        self.cardTag = CardTag.ACE_SPEC
+        self.is_ace_spec = True
         self.text = (
             "You can use this card only if you discard 3 other cards from your hand. "
             "Search your deck for an Item card, a Pokémon Tool card, a Supporter card, and a Stadium card, "

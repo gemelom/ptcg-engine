@@ -69,7 +69,7 @@ class PAF008Charmeleon(PokemonCard):
     def use_ability(self, action, state):
         if isinstance(action, EffectAction):
             if action.target == self:
-                action.effect.damage = 0
+                action.effect.dc = 0
                 action.effect.specialCondition = None
 
     def reduce_action(self, action, state):
