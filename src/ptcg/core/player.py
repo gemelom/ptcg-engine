@@ -9,7 +9,7 @@ from ptcg.core.action import (
     RetreatAction,
     UseAbilityAction,
 )
-from ptcg.core.card import ToolCard
+from ptcg.core.card import ItemCard, ToolCard
 from ptcg.core.enums import *
 from ptcg.core.reducer import reduce_retreat_action
 from ptcg.core.reward import Reward
@@ -39,6 +39,7 @@ class Player:
         self.stadiumUsedTurn = False
         self.stadiumPlayedTurn = False
         self.retreatTurn = False
+        self.itemLockedTurn = False
 
         self.onceUsedTurn = self.get_once_used_turn()
         self.onceUsedGame = self.get_once_used_game()
@@ -62,6 +63,7 @@ class Player:
         self.stadiumUsedTurn = False
         self.stadiumPlayedTurn = False
         self.retreatTurn = False
+        self.itemLockedTurn = False
 
         # Archive current turn actions and reset for next turn
         if self.current_turn_actions:
@@ -169,6 +171,11 @@ class Player:
 
         # use hand (Trainer & Energy)
         for card in self.hand:
+            if self.itemLockedTurn and (
+                isinstance(card, ItemCard)
+                or (card.superType == SuperType.TRAINER and card.trainerType == TrainerType.ITEM)
+            ):
+                continue
             if (
                 card.superType == SuperType.ENERGY
                 and not self.energyPlayedTurn
@@ -227,17 +234,19 @@ class Player:
                 card_actions = filtered_actions
             actions.extend(card_actions)
 
-        # item ability
-        for card in self.active + self.bench:
-            for item in card.attachment:
-                if isinstance(item, ToolCard):
-                    item_actions = item.get_actions(state)
-                    actions.extend(item_actions)
+        # item ability (attached Tool cards; suppressed by stadiums like Jamming Tower)
+        if not is_tools_suppressed(state):
+            for card in self.active + self.bench:
+                for item in card.attachment:
+                    if isinstance(item, ToolCard):
+                        item_actions = item.get_actions(state)
+                        actions.extend(item_actions)
 
         # retreat
         if not self.retreatTurn:
             for card in self.active:
-                if check_energy(card.retreat, card.energy) and len(self.bench) != 0:
+                effective_retreat = get_effective_retreat_cost(card, state)
+                if check_energy(effective_retreat, card.energy) and len(self.bench) != 0:
                     actions.append(RetreatAction(self.id, self, card))
 
         # end turn

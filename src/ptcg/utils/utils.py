@@ -12,6 +12,7 @@ from ptcg.core.enums import (
     Coin,
     PlayerId,
     PokemonPosition,
+    Stage,
     SuperType,
 )
 
@@ -377,6 +378,39 @@ def is_active_ability_suppressed(player: Player, state: State) -> bool:
                 if getattr(ab, "suppresses_opponent_active_abilities", False):
                     return True
     return False
+
+
+def is_tools_suppressed(state: State) -> bool:
+    """Return True if any active stadium suppresses Pokémon Tools (e.g., Jamming Tower)."""
+    return any(getattr(stadium, "suppresses_tools", False) for stadium in state.stadium)
+
+
+def get_effective_retreat_cost(pokemon: PokemonCard, state: State) -> List[CardType]:
+    """Return the effective retreat cost for a Pokémon, accounting for field effects.
+
+    Returns ``[]`` if ``pokemon`` is a Basic Pokémon and its owning player has any
+    active or benched Pokémon with ``grants_free_basic_retreat`` enabled whose
+    ability is not suppressed (e.g., Latias ex's Skyliner). Otherwise returns
+    ``list(pokemon.retreat)``.
+    """
+    if getattr(pokemon, "stage", None) == Stage.BASIC:
+        owner: Optional[Player] = None
+        if pokemon in state.player1.active or pokemon in state.player1.bench:
+            owner = state.player1
+        elif pokemon in state.player2.active or pokemon in state.player2.bench:
+            owner = state.player2
+        else:
+            owner = current_player(state)
+
+        active_suppressed = is_active_ability_suppressed(owner, state)
+        for field_pokemon in owner.active + owner.bench:
+            if not getattr(field_pokemon, "grants_free_basic_retreat", False):
+                continue
+            if field_pokemon in owner.active and active_suppressed:
+                continue
+            return []
+
+    return list(pokemon.retreat)
 
 
 def current_active(state: State) -> List[PokemonCard]:

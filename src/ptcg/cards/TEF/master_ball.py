@@ -13,6 +13,8 @@ class TEF153MasterBall(ItemCard):
         self.id = f"{self.set_name}-{self.number}"
         self.name = "Master Ball"
         self.cardType = CardType.NONE
+        self.cardTag = CardTag.ACE_SPEC
+        self.is_ace_spec = True
         self.text = (
             "You can use this card only if you discard another card from your hand. "
             "Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle your deck."

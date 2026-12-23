@@ -112,24 +112,9 @@ class PAR248IronHandsEX(PokemonCard):
         if the opponent's Pokemon is knocked out by this attack.
         """
         # Apply all passive abilities first (same as reduce_attack_action)
-        from ptcg.core.ability import PassiveAbility
-        from ptcg.core.enums import AbilityTrigger
+        from ptcg.core.ability_handler import trigger_attack_abilities
 
-        # passive ability
-        if (
-            hasattr(action.source, "ability")
-            and isinstance(getattr(action.source, "ability"), PassiveAbility)
-            and action.source.ability.abilityTrigger == AbilityTrigger.ATTACKING
-        ):
-            action.source.use_ability(action, state)
-
-        for card in state.stadium:
-            if (
-                hasattr(card, "ability")
-                and isinstance(getattr(card, "ability"), PassiveAbility)
-                and card.ability.abilityTrigger == AbilityTrigger.ATTACKING
-            ):
-                card.use_ability(action, state)
+        trigger_attack_abilities(action, state)
 
         # Calculate damage
         damage = action.attack.damage

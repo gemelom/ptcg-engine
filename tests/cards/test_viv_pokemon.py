@@ -1,8 +1,12 @@
+from types import SimpleNamespace
+
 import pytest
 
-from ptcg.core.action import AttackAction
-from ptcg.core.enums import CardType
+from ptcg.core.action import AttackAction, EvolvePokemonAction, UseAbilityAction
+from ptcg.core.enums import CardType, PlayerId
+from ptcg.utils.utils import next_turn
 from tests.helpers.cards import make_card
+from tests.helpers.generator_driver import drive_choices
 from tests.helpers.state_builder import PlayerZones, make_state
 
 
@@ -25,7 +29,11 @@ def test_charmeleon_raging_flames_damages_and_discards_top_three():
         PlayerZones(left=[make_card("SVE-008")], prize=[make_card("SVE-007")], active=[defender]),
     )
 
-    attacks = [a for a in charmeleon.get_actions(state) if isinstance(a, AttackAction) and a.attack.name == "Raging Flames"]
+    attacks = [
+        a
+        for a in charmeleon.get_actions(state)
+        if isinstance(a, AttackAction) and a.attack.name == "Raging Flames"
+    ]
     assert len(attacks) == 1
 
     list(charmeleon.reduce_action(attacks[0], state))
@@ -45,7 +53,11 @@ def test_charmeleon_slash_damages_opponent():
         PlayerZones(left=[make_card("SVE-005")], prize=[make_card("SVE-007")], active=[defender]),
     )
 
-    attacks = [a for a in charmeleon.get_actions(state) if isinstance(a, AttackAction) and a.attack.name == "Slash"]
+    attacks = [
+        a
+        for a in charmeleon.get_actions(state)
+        if isinstance(a, AttackAction) and a.attack.name == "Slash"
+    ]
     assert len(attacks) == 1
 
     list(charmeleon.reduce_action(attacks[0], state))
@@ -59,3 +71,135 @@ def test_charmeleon_unavailable_without_energy():
     state = make_state(PlayerZones(active=[charmeleon]), PlayerZones(active=[defender]))
 
     assert [a for a in charmeleon.get_actions(state) if isinstance(a, AttackAction)] == []
+
+
+@pytest.mark.card("VIV-025")
+@pytest.mark.card_coverage(
+    "VIV-025",
+    "get_actions",
+    "reduce_action",
+    "choice_flow",
+    "negative_case",
+    "zone_change",
+    "damage",
+    "ability",
+)
+def test_viv_charizard_battle_sense_keeps_one_and_discards_two():
+    charizard = make_card("VIV-025")
+    top1 = make_card("SVE-002")
+    top2 = make_card("SVE-004")
+    top3 = make_card("SVE-005")
+    fourth = make_card("SVE-007")
+    state = make_state(
+        PlayerZones(
+            left=[top1, top2, top3, fourth],
+            prize=[make_card("SVE-008")],
+            bench=[charizard],
+        ),
+        PlayerZones(
+            left=[make_card("SVE-002")],
+            prize=[make_card("SVE-002")],
+            active=[make_card("PAF-054")],
+        ),
+    )
+
+    ability_actions = [a for a in charizard.get_actions(state) if isinstance(a, UseAbilityAction)]
+    assert len(ability_actions) == 1
+    assert ability_actions[0].ability.name == "Battle Sense"
+
+    prompts = drive_choices(
+        charizard.reduce_action(ability_actions[0], state),
+        [lambda _info: [top2]],
+    )
+
+    assert prompts[0]["prompt"].source is charizard
+    assert prompts[0]["prompt"].candidates == [top1, top2, top3]
+    assert state.player1.hand == [top2]
+    assert state.player1.discard == [top1, top3]
+    assert state.player1.left == [fourth]
+    assert charizard.abilityUsed is True
+
+    # Once per turn: cannot use Battle Sense again this turn
+    assert [a for a in charizard.get_actions(state) if isinstance(a, UseAbilityAction)] == []
+
+    # Resets on turn transition
+    next_turn(state)
+    assert charizard.abilityUsed is False
+
+
+def test_viv_charizard_battle_sense_unavailable_with_empty_deck():
+    charizard = make_card("VIV-025")
+    state = make_state(
+        PlayerZones(left=[], active=[charizard]),
+        PlayerZones(active=[make_card("PAF-054")]),
+    )
+
+    assert [a for a in charizard.get_actions(state) if isinstance(a, UseAbilityAction)] == []
+
+
+def test_viv_charizard_royal_blaze_scales_with_leon_in_discard():
+    charizard = make_card("VIV-025")
+    charizard.energy = [CardType.FIRE, CardType.FIRE]
+    defender = make_card("PAF-054")  # 330 HP
+    leon1 = SimpleNamespace(name="Leon")
+    leon2 = SimpleNamespace(name="Leon")
+    other = make_card("PAF-080")
+    state = make_state(
+        PlayerZones(
+            left=[make_card("SVE-002")],
+            discard=[leon1, other, leon2],
+            prize=[make_card("SVE-004")],
+            active=[charizard],
+        ),
+        PlayerZones(
+            left=[make_card("SVE-005")],
+            prize=[make_card("SVE-007")],
+            active=[defender],
+        ),
+    )
+
+    attacks = [
+        a
+        for a in charizard.get_actions(state)
+        if isinstance(a, AttackAction) and a.attack.name == "Royal Blaze"
+    ]
+    assert len(attacks) == 1
+
+    list(charizard.reduce_action(attacks[0], state))
+
+    assert attacks[0].attack.damage == 200  # 100 + 50 * 2
+    assert defender.hp == 130  # 330 - 200
+    assert state.turn == PlayerId.PLAYER2
+
+
+def test_viv_charizard_royal_blaze_unavailable_without_fire_energy():
+    charizard = make_card("VIV-025")
+    charizard.energy = [CardType.FIRE]
+    state = make_state(
+        PlayerZones(active=[charizard]),
+        PlayerZones(active=[make_card("PAF-054")]),
+    )
+
+    assert [a for a in charizard.get_actions(state) if isinstance(a, AttackAction)] == []
+
+
+def test_viv_charizard_evolve_action_from_charmeleon():
+    charmeleon = make_card("VIV-024")
+    charmeleon.firstTurnPlayed = False
+    fire = make_card("SVE-002")
+    charmeleon.energy = [CardType.FIRE]
+    charmeleon.attachment = [fire]
+    charizard = make_card("VIV-025")
+    state = make_state(
+        PlayerZones(hand=[charizard], active=[charmeleon]),
+        PlayerZones(active=[make_card("PAF-054")]),
+    )
+
+    evolve_action = EvolvePokemonAction(PlayerId.PLAYER1, charizard, charmeleon)
+    list(charizard.reduce_action(evolve_action, state))
+
+    assert state.player1.active == [charizard]
+    assert charmeleon in charizard.evolved
+    assert charizard.energy == [CardType.FIRE]
+    assert charizard.attachment == [fire]
+    assert charizard not in state.player1.hand

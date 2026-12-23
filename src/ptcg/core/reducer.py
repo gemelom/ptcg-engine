@@ -33,6 +33,7 @@ from ptcg.utils.utils import (
     current_active,
     current_player,
     discard_pokemon,
+    get_effective_retreat_cost,
     move_cards,
     move_pokemon,
     next_turn,
@@ -337,7 +338,7 @@ def reduce_retreat_action(
 
     trigger_retreat_abilities(action, state)
 
-    retreat_cnt = len(current_active_pokemon.retreat)
+    retreat_cnt = len(get_effective_retreat_cost(current_active_pokemon, state))
 
     # Skip energy discard if retreat cost is 0
     if retreat_cnt > 0:

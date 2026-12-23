@@ -1,13 +1,88 @@
+from __future__ import annotations
+
+from collections import Counter
+
 from ptcg.core.card import get_card_info
+from ptcg.core.enums import CardTag, EnergyType, PokemonRule, Stage, SuperType
+
+
+def _is_basic_energy(card) -> bool:
+    return (
+        getattr(card, "superType", None) == SuperType.ENERGY
+        and getattr(card, "energyType", None) == EnergyType.BASIC
+    )
+
+
+def _is_ace_spec(card) -> bool:
+    if getattr(card, "is_ace_spec", False):
+        return True
+    tag = getattr(card, "cardTag", None)
+    if tag == CardTag.ACE_SPEC:
+        return True
+    if isinstance(tag, (list, tuple, set)) and CardTag.ACE_SPEC in tag:
+        return True
+    return False
+
+
+def _is_radiant(card) -> bool:
+    return getattr(card, "pokemonRule", None) == PokemonRule.RADIANT
 
 
 class Deck:
     def __init__(self, cards) -> None:
         self.cards = cards
 
-    def is_valid(self):
-        # TODO: check if the deck is valid
-        pass
+    def validate(self) -> list[str]:
+        """Validate deck legality and return a list of rule violations (empty if valid).
+
+        Rules checked:
+        - Total card count must be exactly 60.
+        - Deck must contain at least 1 Basic Pokémon.
+        - At most 4 copies per card name (excluding Basic Energy).
+        - At most 1 ACE SPEC card.
+        - At most 1 Radiant Pokémon.
+        """
+        errors: list[str] = []
+
+        if len(self.cards) != 60:
+            errors.append(f"Deck must contain exactly 60 cards (found {len(self.cards)}).")
+
+        has_basic = any(
+            getattr(card, "superType", None) == SuperType.POKEMON
+            and getattr(card, "stage", None) == Stage.BASIC
+            for card in self.cards
+        )
+        if not has_basic:
+            errors.append("Deck must contain at least 1 Basic Pokémon.")
+
+        name_counts: Counter[str] = Counter()
+        for card in self.cards:
+            if not _is_basic_energy(card):
+                name_counts[card.name] += 1
+
+        for name, count in sorted(name_counts.items()):
+            if count > 4:
+                errors.append(f"Too many copies of '{name}': {count} (maximum is 4).")
+
+        ace_specs = [card for card in self.cards if _is_ace_spec(card)]
+        if len(ace_specs) > 1:
+            names = ", ".join(card.name for card in ace_specs)
+            errors.append(
+                f"Deck may contain at most 1 ACE SPEC card (found {len(ace_specs)}: {names})."
+            )
+
+        radiants = [card for card in self.cards if _is_radiant(card)]
+        if len(radiants) > 1:
+            names = ", ".join(card.name for card in radiants)
+            errors.append(
+                f"Deck may contain at most 1 Radiant Pokémon (found {len(radiants)}: {names})."
+            )
+
+        return errors
+
+    def is_valid(self) -> bool:
+        """Return True if the deck passes all validation checks."""
+        return len(self.validate()) == 0
 
     def get_deck_description(self) -> str:
         """Generate a description of all cards in the deck."""

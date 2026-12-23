@@ -74,7 +74,7 @@ class CRZ111Bidoof(PokemonCard):
 
     def use_ability(self, action, state):
         if isinstance(action, AttackAction):
-            if action.target == self:
+            if self.position == PokemonPosition.BENCH and action.target == self:
                 action.attack.damage = 0
 
     def reduce_action(self, action, state):
