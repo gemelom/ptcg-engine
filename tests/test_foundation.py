@@ -25,7 +25,7 @@ from ptcg.core.enums import (
 from ptcg.core.reducer import reduce_attack_action, reduce_retreat_action
 from ptcg.utils.deck_validation import get_available_decks, validate_deck
 from ptcg.utils.load_deck import load_deck
-from ptcg.utils.utils import get_effective_retreat_cost, is_tools_suppressed, next_turn
+from ptcg.utils.utils import check_energy, get_effective_retreat_cost, is_tools_suppressed, next_turn
 from tests.helpers.cards import make_card
 from tests.helpers.generator_driver import drive_choices
 from tests.helpers.state_builder import PlayerZones, make_state
@@ -480,3 +480,36 @@ def test_card_pool_cleanup_and_deck_aliases():
     assert "gardevori_ex" not in available
     assert validate_deck("gardevoir_ex") == "gardevoir_ex"
     assert validate_deck("gardevori_ex") == "gardevoir_ex"
+
+
+def test_check_energy_mixed_types_and_colorless_order_independent():
+    # Higher enum value extra energy (LIGHTNING=8 > WATER=7) must still satisfy COLORLESS
+    cost = [CardType.WATER, CardType.COLORLESS]
+    energy = [CardType.WATER, CardType.LIGHTNING]
+    assert check_energy(cost, energy)
+    # Input lists should not be mutated in place
+    assert cost == [CardType.WATER, CardType.COLORLESS]
+    assert energy == [CardType.WATER, CardType.LIGHTNING]
+
+    assert check_energy(
+        [CardType.WATER, CardType.WATER, CardType.COLORLESS],
+        [CardType.FIRE, CardType.WATER, CardType.WATER],
+    )
+    assert not check_energy(
+        [CardType.WATER, CardType.WATER, CardType.COLORLESS],
+        [CardType.WATER, CardType.LIGHTNING, CardType.FIRE],
+    )
+    # Double Turbo Energy provides [COLORLESS, COLORLESS]
+    dte = make_card("BRS-151")
+    assert check_energy(
+        [CardType.WATER, CardType.COLORLESS, CardType.COLORLESS],
+        [CardType.WATER, *dte.provides],
+    )
+    assert not check_energy(
+        [CardType.WATER, CardType.WATER, CardType.COLORLESS],
+        [CardType.WATER, *dte.provides],
+    )
+    # CardType.ANY wildcard satisfies colored or Colorless costs
+    assert check_energy([CardType.FIRE, CardType.PSYCHIC], [CardType.FIRE, CardType.ANY])
+    assert check_energy([CardType.FIRE, CardType.COLORLESS], [CardType.ANY, CardType.ANY])
+    assert check_energy([], [])

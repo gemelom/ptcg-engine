@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+from collections import Counter
 from typing import TYPE_CHECKING, List, Optional, Tuple, Union, cast
 
 from ptcg.core.ability import ActiveAbility
@@ -192,24 +193,28 @@ def discard_card(player: Player, card: Card) -> None:
 
 
 def check_energy(cost: List[CardType], energy: List[CardType]) -> bool:
-    """
-    check energy for attack or retreat
-    """
-    cost.sort(key=lambda card: card.value, reverse=True)
-    energy.sort(key=lambda card: card.value, reverse=True)
+    """Check whether attached ``energy`` satisfies an attack or retreat ``cost``.
 
-    i, j = 0, 0
-    while i < len(cost):
-        if j == len(energy):
-            break
-        if energy[j] == cost[i] or cost[i] == CardType.COLORLESS:
-            i += 1
-        j += 1
+    Matches specific typed energy requirements first (using ``CardType.ANY`` as a
+    wildcard if present), then checks that the remaining energy count covers all
+    ``CardType.COLORLESS`` requirements. Does not mutate ``cost`` or ``energy``.
+    """
+    available = Counter(energy)
+    wildcards = available.pop(CardType.ANY, 0)
+    colorless_needed = 0
 
-    if i == len(cost):
-        return True
-    else:
-        return False
+    for req in cost:
+        if req == CardType.COLORLESS:
+            colorless_needed += 1
+        elif available[req] > 0:
+            available[req] -= 1
+        elif wildcards > 0:
+            wildcards -= 1
+        else:
+            return False
+
+    remaining = sum(available.values()) + wildcards
+    return remaining >= colorless_needed
 
 
 def check_evolve(evolved_card: PokemonCard, state: State) -> List[PokemonCard]:
