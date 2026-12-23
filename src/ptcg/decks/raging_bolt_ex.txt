@@ -1,0 +1,27 @@
+Pokémon: 14
+4 Raging Bolt ex TEF 123
+4 Teal Mask Ogerpon ex TWM 25
+1 Slither Wing PAR 107
+1 Latias ex SSP 76
+1 Squawkabilly ex PAL 264
+1 Radiant Greninja ASR 46
+1 Fezandipiti ex SFA 92
+1 Mew ex MEW 151
+
+Trainer: 34
+4 Professor Sada's Vitality PAR 170
+4 Earthen Vessel PAR 163
+3 Energy Switch SVI 173
+2 Switch SVI 194
+4 Nest Ball PAF 84
+4 Ultra Ball PAF 91
+3 Night Stretcher SFA 61
+2 Super Rod PAL 188
+1 Prime Catcher TEF 157
+4 PokéStop PGO 68
+3 Bravery Charm PAL 173
+
+Energy: 12
+6 Basic {G} Energy SVE 1
+3 Basic {F} Energy SVE 6
+3 Basic {L} Energy SVE 4
