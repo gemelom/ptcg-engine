@@ -149,10 +149,13 @@ def test_decks_list(capsys):
     assert rc == 0
     for expected in (
         "charizard_ex",
-        "gardevori_ex",
+        "chien_pao_ex",
+        "dragapult_ex",
+        "gardevoir_ex",
         "gholdengo_ex",
         "lugia_archeops",
         "miraidon_ex",
+        "raging_bolt_ex",
     ):
         assert expected in out
 

@@ -646,7 +646,7 @@ def audit_deck(deck_source: str | Path) -> dict[str, Any]:
         card_id = f"{set_name}-{number}"
 
         total_cards += count
-        card_cls = registry.get_by_set_and_number(set_name, number)
+        card_cls, alias_note = registry.resolve(set_name, number, card_name=raw_name)
         if card_cls is None:
             missing_entries.append(
                 {"line": line_num, "count": count, "id": card_id, "name": raw_name}
@@ -656,7 +656,10 @@ def audit_deck(deck_source: str | Path) -> dict[str, Any]:
 
         card = card_cls()
         found_cards += count
-        found_entries.append({"line": line_num, "count": count, "id": card.id, "name": card.name})
+        entry = {"line": line_num, "count": count, "id": card.id, "name": card.name}
+        if alias_note:
+            entry["alias"] = alias_note
+        found_entries.append(entry)
 
         is_basic_energy = isinstance(card, EnergyCard) and card.energyType == EnergyType.BASIC
         if not is_basic_energy:
