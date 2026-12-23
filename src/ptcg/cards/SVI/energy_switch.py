@@ -24,9 +24,7 @@ class SVI173EnergySwitch(ItemCard):
 
     def _source_pokemon_candidates(self, state):
         return [
-            pokemon
-            for pokemon in current_all_pokemon(state)
-            if self._basic_energies_on(pokemon)
+            pokemon for pokemon in current_all_pokemon(state) if self._basic_energies_on(pokemon)
         ]
 
     def get_actions(self, state):
@@ -52,9 +50,7 @@ class SVI173EnergySwitch(ItemCard):
             if len(all_pokemon) < 2 or not source_candidates:
                 return
 
-            tips = (
-                "You used Energy Switch. Choose 1 of your Pokémon to move a Basic Energy from."
-            )
+            tips = "You used Energy Switch. Choose 1 of your Pokémon to move a Basic Energy from."
             src_actions = choose_card_actions(
                 player.id, player.id, 1, 1, source_candidates, tips=tips, source=self
             )
@@ -62,9 +58,7 @@ class SVI173EnergySwitch(ItemCard):
             source_pokemon = chosen_source[0]
 
             energy_candidates = self._basic_energies_on(source_pokemon)
-            energy_tips = (
-                f"Choose 1 Basic Energy attached to {source_pokemon.name} to move."
-            )
+            energy_tips = f"Choose 1 Basic Energy attached to {source_pokemon.name} to move."
             energy_actions = choose_card_actions(
                 player.id, player.id, 1, 1, energy_candidates, tips=energy_tips, source=self
             )
@@ -72,9 +66,7 @@ class SVI173EnergySwitch(ItemCard):
             energy_card = chosen_energy[0]
 
             target_candidates = [p for p in all_pokemon if p is not source_pokemon]
-            target_tips = (
-                f"Choose another of your Pokémon to move {energy_card.name} to."
-            )
+            target_tips = f"Choose another of your Pokémon to move {energy_card.name} to."
             target_actions = choose_card_actions(
                 player.id, player.id, 1, 1, target_candidates, tips=target_tips, source=self
             )

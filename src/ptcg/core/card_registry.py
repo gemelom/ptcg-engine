@@ -5,14 +5,14 @@ import inspect
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Type, Union
+from typing import Any
 
 from ptcg.core.card import Card
 from ptcg.core.enums import CardType, EnergyType, SuperType, TrainerType
 
 CARDS_DIR = Path(__file__).parent.parent / "cards"
 
-_BASIC_ENERGY_SYMBOL_TO_TYPE: Dict[str, CardType] = {
+_BASIC_ENERGY_SYMBOL_TO_TYPE: dict[str, CardType] = {
     "g": CardType.GRASS,
     "r": CardType.FIRE,
     "w": CardType.WATER,
@@ -23,7 +23,7 @@ _BASIC_ENERGY_SYMBOL_TO_TYPE: Dict[str, CardType] = {
     "m": CardType.METAL,
 }
 
-_BASIC_ENERGY_NAME_TO_TYPE: Dict[str, CardType] = {
+_BASIC_ENERGY_NAME_TO_TYPE: dict[str, CardType] = {
     "grass": CardType.GRASS,
     "fire": CardType.FIRE,
     "water": CardType.WATER,
@@ -43,12 +43,7 @@ _BASIC_ENERGY_WORD_RE = re.compile(
 
 
 def _normalize_name(name: str) -> str:
-    return (
-        name.strip()
-        .replace("\u2019", "'")
-        .replace("\u2018", "'")
-        .lower()
-    )
+    return name.strip().replace("\u2019", "'").replace("\u2018", "'").lower()
 
 
 def _normalize_number(number: str) -> str:
@@ -56,7 +51,7 @@ def _normalize_number(number: str) -> str:
     return stripped.zfill(3) if stripped.isdigit() else stripped
 
 
-def _extract_basic_energy_type(card_name: Optional[str]) -> Optional[CardType]:
+def _extract_basic_energy_type(card_name: str | None) -> CardType | None:
     if not card_name:
         return None
     normalized = _normalize_name(card_name)
@@ -69,7 +64,7 @@ def _extract_basic_energy_type(card_name: Optional[str]) -> Optional[CardType]:
     return None
 
 
-def _coerce_enum(value: Union[str, object, None], enum_cls):
+def _coerce_enum(value: str | object | None, enum_cls):
     if value is None:
         return None
     if isinstance(value, enum_cls):
@@ -92,14 +87,14 @@ class _CardMeta:
     number: str
     supertype: SuperType
     card_type: CardType
-    trainer_type: Optional[TrainerType]
-    energy_type: Optional[EnergyType]
+    trainer_type: TrainerType | None
+    energy_type: EnergyType | None
 
 
 class CardRegistry:
-    _instance: Optional["CardRegistry"] = None
-    _cards: Dict[str, Type[Card]]
-    _meta: Dict[str, _CardMeta]
+    _instance: CardRegistry | None = None
+    _cards: dict[str, type[Card]]
+    _meta: dict[str, _CardMeta]
     _loaded: bool
 
     def __new__(cls):
@@ -124,7 +119,7 @@ class CardRegistry:
 
             try:
                 module = importlib.import_module(module_name)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - isolate one broken card module
                 print(f"Warning: Could not import {module_name}: {e}")
                 continue
 
@@ -150,14 +145,14 @@ class CardRegistry:
                             trainer_type=getattr(instance, "trainerType", None),
                             energy_type=getattr(instance, "energyType", None),
                         )
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001 - isolate one broken card class
                     print(f"Warning: Could not instantiate {obj.__name__}: {e}")
 
-    def get(self, card_id: str) -> Optional[Type[Card]]:
+    def get(self, card_id: str) -> type[Card] | None:
         self._ensure_loaded()
         return self._cards.get(card_id)
 
-    def get_by_set_and_number(self, set_name: str, number: str) -> Optional[Type[Card]]:
+    def get_by_set_and_number(self, set_name: str, number: str) -> type[Card] | None:
         self._ensure_loaded()
         norm_num = _normalize_number(number)
         return (
@@ -166,14 +161,12 @@ class CardRegistry:
             or self._cards.get(f"{set_name}-{number}")
         )
 
-    def get_by_name(self, name: str) -> List[Type[Card]]:
+    def get_by_name(self, name: str) -> list[type[Card]]:
         """Return all registered card classes matching ``name`` (case-insensitive)."""
         self._ensure_loaded()
         target = _normalize_name(name)
         matches = [
-            card_id
-            for card_id, meta in self._meta.items()
-            if meta.normalized_name == target
+            card_id for card_id, meta in self._meta.items() if meta.normalized_name == target
         ]
         matches.sort()
         return [self._cards[cid] for cid in matches]
@@ -182,8 +175,8 @@ class CardRegistry:
         self,
         set_name: str,
         number: str,
-        card_name: Optional[str] = None,
-    ) -> Tuple[Optional[Type[Card]], Optional[str]]:
+        card_name: str | None = None,
+    ) -> tuple[type[Card] | None, str | None]:
         """Resolve a card by ``set_name`` and ``number``, with alias/reprint fallbacks.
 
         Resolution order:
@@ -239,12 +232,12 @@ class CardRegistry:
 
     def search(
         self,
-        query: Optional[str] = None,
-        set_name: Optional[str] = None,
-        supertype: Optional[Union[SuperType, str]] = None,
-        trainer_type: Optional[Union[TrainerType, str]] = None,
-        energy_type: Optional[Union[EnergyType, str]] = None,
-    ) -> List[Type[Card]]:
+        query: str | None = None,
+        set_name: str | None = None,
+        supertype: SuperType | str | None = None,
+        trainer_type: TrainerType | str | None = None,
+        energy_type: EnergyType | str | None = None,
+    ) -> list[type[Card]]:
         """Query implemented cards with optional filters.
 
         Args:
@@ -272,13 +265,11 @@ class CardRegistry:
         if trainer_type is not None and target_trainer is None:
             return []
 
-        target_energy = (
-            _coerce_enum(energy_type, EnergyType) if energy_type is not None else None
-        )
+        target_energy = _coerce_enum(energy_type, EnergyType) if energy_type is not None else None
         if energy_type is not None and target_energy is None:
             return []
 
-        results: List[Type[Card]] = []
+        results: list[type[Card]] = []
         for card_id in sorted(self._meta):
             meta = self._meta[card_id]
             if target_set and meta.set_name.upper() != target_set:
@@ -295,7 +286,24 @@ class CardRegistry:
 
         return results
 
-    def list_all(self) -> List[str]:
+    def describe(self, set_name: str, number: str) -> dict[str, Any] | None:
+        """Return detached public metadata for a registered card."""
+        card_class = self.get_by_set_and_number(set_name, number)
+        if card_class is None:
+            return None
+
+        card = card_class()
+        description = card.get_info()
+        description.update(
+            {
+                "id": card.id,
+                "set_name": card.set_name,
+                "number": card.number,
+            }
+        )
+        return description
+
+    def list_all(self) -> list[str]:
         self._ensure_loaded()
         return list(self._cards.keys())
 
@@ -303,8 +311,8 @@ class CardRegistry:
 registry = CardRegistry()
 
 
-def _build_card_list() -> Dict[str, Optional[Type[Card]]]:
-    card_list: Dict[str, Optional[Type[Card]]] = {"NONE": None}
+def _build_card_list() -> dict[str, type[Card] | None]:
+    card_list: dict[str, type[Card] | None] = {"NONE": None}
     for card_id, card_class in registry._cards.items():
         card_list[card_id] = card_class
     return card_list
@@ -312,19 +320,19 @@ def _build_card_list() -> Dict[str, Optional[Type[Card]]]:
 
 class _CardListProxy:
     def __init__(self):
-        self._cached: Optional[Dict[str, Optional[Type[Card]]]] = None
+        self._cached: dict[str, type[Card] | None] | None = None
 
-    def __getitem__(self, key: str) -> Optional[Type[Card]]:
+    def __getitem__(self, key: str) -> type[Card] | None:
         if self._cached is None:
             registry._ensure_loaded()
             self._cached = _build_card_list()
         return self._cached[key]
 
-    def get(self, key: str, default: Optional[Type[Card]] = None) -> Optional[Type[Card]]:
+    def get(self, key: str, default: type[Card] | None = None) -> type[Card] | None:
         if self._cached is None:
             registry._ensure_loaded()
             self._cached = _build_card_list()
         return self._cached.get(key, default)
 
 
-CardList: Dict[str, Optional[Type[Card]]] = _CardListProxy()  # type: ignore
+CardList: dict[str, type[Card] | None] = _CardListProxy()  # type: ignore

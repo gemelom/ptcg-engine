@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List, Union
 
 from ptcg.core.card import Card
 from ptcg.core.card_registry import registry
@@ -19,7 +18,7 @@ _HEADER_FOOTER_RE = re.compile(
 )
 
 
-def _candidate_names(deck_source: Path) -> List[Path]:
+def _candidate_names(deck_source: Path) -> list[Path]:
     """Return candidate paths/names including backwards-compatible aliases."""
     candidates = [deck_source]
     stem = deck_source.stem
@@ -91,7 +90,7 @@ def _is_ignorable_line(line: str) -> bool:
     return False
 
 
-def load_deck(deck_source: Union[str, Path, List[str]]) -> Deck:
+def load_deck(deck_source: str | Path | list[str]) -> Deck:
     """
     Load a deck from file or list of lines.
 
@@ -114,8 +113,8 @@ def load_deck(deck_source: Union[str, Path, List[str]]) -> Deck:
         ValueError: If any card lines are invalid or unresolved
         FileNotFoundError: If deck file cannot be found
     """
-    cards: List[Card] = []
-    errors: List[str] = []
+    cards: list[Card] = []
+    errors: list[str] = []
 
     if isinstance(deck_source, (str, Path)):
         deck_path = _resolve_deck_path(str(deck_source))
@@ -156,9 +155,7 @@ def load_deck(deck_source: Union[str, Path, List[str]]) -> Deck:
 
         card_class, _alias_note = registry.resolve(set_name, number, card_name=card_name)
         if card_class is None:
-            errors.append(
-                f"Line {line_num}: Card not found: {card_name} ({set_name} {number})"
-            )
+            errors.append(f"Line {line_num}: Card not found: {card_name} ({set_name} {number})")
             continue
 
         for _ in range(count):

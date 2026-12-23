@@ -183,11 +183,11 @@ def test_raging_bolt_ex_bellowing_thunder_ko_takes_prizes():
     _attach_energy(bolt, e_l)
     _attach_energy(bolt, e_f)
 
-    bellowing = [
+    bellowing = next(
         a
         for a in bolt.get_actions(state)
         if isinstance(a, AttackAction) and a.attack.name == "Bellowing Thunder"
-    ][0]
+    )
 
     drive_choices(
         bolt.reduce_action(bellowing, state),

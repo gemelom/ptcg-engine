@@ -6,8 +6,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 CARD_TYPES = ("pokemon", "item", "supporter", "tool", "stadium", "energy")
@@ -538,7 +538,7 @@ def scaffold_card(
     return card_path, test_path, card_source, test_source
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 

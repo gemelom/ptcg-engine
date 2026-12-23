@@ -36,7 +36,8 @@ def _run_smoke(deck_name: str, steps: int = 30) -> None:
 )
 def test_preset_deck_loads_and_runs(deck_name: str) -> None:
     deck = load_deck(deck_name)
-    assert deck.validate() == []
+    assert deck.validation_errors() == []
+    deck.validate()
     assert deck.is_valid() is True
     _run_smoke(deck_name)
 

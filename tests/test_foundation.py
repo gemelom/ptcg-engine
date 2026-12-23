@@ -25,7 +25,12 @@ from ptcg.core.enums import (
 from ptcg.core.reducer import reduce_attack_action, reduce_retreat_action
 from ptcg.utils.deck_validation import get_available_decks, validate_deck
 from ptcg.utils.load_deck import load_deck
-from ptcg.utils.utils import check_energy, get_effective_retreat_cost, is_tools_suppressed, next_turn
+from ptcg.utils.utils import (
+    check_energy,
+    get_effective_retreat_cost,
+    is_tools_suppressed,
+    next_turn,
+)
 from tests.helpers.cards import make_card
 from tests.helpers.generator_driver import drive_choices
 from tests.helpers.state_builder import PlayerZones, make_state
@@ -286,7 +291,9 @@ def test_effective_retreat_cost_free_basic_retreat_and_suppression():
     assert any(isinstance(a, RetreatAction) for a in state.player1.get_actions(state))
 
     # Execute retreat with 0 energy attached
-    retreat_action = next(a for a in state.player1.get_actions(state) if isinstance(a, RetreatAction))
+    retreat_action = next(
+        a for a in state.player1.get_actions(state) if isinstance(a, RetreatAction)
+    )
     drive_choices(
         reduce_retreat_action(retreat_action, state),
         [lambda _info: [bench_helper]],
@@ -318,7 +325,9 @@ def test_effective_retreat_cost_free_basic_retreat_and_suppression():
         PlayerZones(active=[make_card("LOR-143")], bench=[bench_helper]),
         PlayerZones(active=[flutter_mane]),
     )
-    assert get_effective_retreat_cost(state_bench_granter.player1.active[0], state_bench_granter) == []
+    assert (
+        get_effective_retreat_cost(state_bench_granter.player1.active[0], state_bench_granter) == []
+    )
 
 
 # =============================================================================
@@ -438,40 +447,44 @@ def test_deck_validate_checks_all_rules():
         make_card("SVE-002") for _ in range(56)
     ]
     valid_deck = Deck(valid_cards)
-    assert valid_deck.validate() == []
+    assert valid_deck.validation_errors() == []
+    valid_deck.validate()
     assert valid_deck.is_valid() is True
 
     # Invalid count (59 cards)
     short_deck = Deck(valid_cards[:-1])
-    assert any("60 cards" in e for e in short_deck.validate())
+    assert any("60 cards" in e for e in short_deck.validation_errors())
     assert short_deck.is_valid() is False
 
     # Missing Basic Pokemon
     no_basic = Deck([make_card("SVE-002") for _ in range(60)])
-    assert any("Basic Pokémon" in e for e in no_basic.validate())
+    assert any("Basic Pokemon" in e for e in no_basic.validation_errors())
 
     # More than 4 copies of non-Basic Energy card (5 Charmanders)
-    too_many = Deck([make_card("PAF-007") for _ in range(5)] + [make_card("SVE-002") for _ in range(55)])
-    assert any("Charmander" in e and "maximum is 4" in e for e in too_many.validate())
+    too_many = Deck(
+        [make_card("PAF-007") for _ in range(5)] + [make_card("SVE-002") for _ in range(55)]
+    )
+    assert any("Charmander" in e and "at most 4" in e for e in too_many.validation_errors())
 
     # More than 1 ACE SPEC
     two_ace = Deck(
         [make_card("PAF-007"), make_card("TEF-157"), make_card("TWM-163")]
         + [make_card("SVE-002") for _ in range(57)]
     )
-    assert any("ACE SPEC" in e for e in two_ace.validate())
+    assert any("ACE SPEC" in e for e in two_ace.validation_errors())
 
     # More than 1 Radiant
     two_radiant = Deck(
-        [make_card("CRZ-020"), make_card("ASR-046")]
-        + [make_card("SVE-002") for _ in range(58)]
+        [make_card("CRZ-020"), make_card("ASR-046")] + [make_card("SVE-002") for _ in range(58)]
     )
-    assert any("Radiant" in e for e in two_radiant.validate())
+    assert any("Radiant" in e for e in two_radiant.validation_errors())
 
 
 def test_card_pool_cleanup_and_deck_aliases():
-    # Broken SVI/flamigo.py (which wrongly registered SVI-165) is gone
-    assert registry.get("SVI-165") is None
+    # SVI-165 is properly implemented as Flamigo and MEW-165 is Rigid Band
+    svi_165 = registry.get("SVI-165")
+    assert svi_165 is not None
+    assert svi_165().name == "Flamigo"
     assert registry.get("MEW-165") is not None
 
     # gardevoir_ex is listed in available decks; gardevori_ex alias resolves cleanly

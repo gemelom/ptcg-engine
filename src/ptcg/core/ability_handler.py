@@ -10,10 +10,12 @@ from ptcg.core.card import ToolCard
 from ptcg.core.enums import AbilityTrigger, TrainerType
 from ptcg.utils.utils import (
     current_active,
+    current_all_pokemon,
     current_player,
     is_active_ability_suppressed,
     is_tools_suppressed,
     opponent_all_pokemon,
+    opponent_player,
 )
 
 
@@ -21,26 +23,23 @@ def _is_tool_card(card) -> bool:
     return isinstance(card, ToolCard) or getattr(card, "trainerType", None) == TrainerType.TOOL
 
 
-def _get_matching_passive_abilities(card, trigger: AbilityTrigger) -> list[PassiveAbility]:
-    """Return all PassiveAbility instances on ``card`` matching ``trigger``.
-
-    Supports both a list/tuple of abilities (standard on Card classes) and a
-    single PassiveAbility object.
-    """
-    ability_attr = getattr(card, "ability", None)
-    if isinstance(ability_attr, PassiveAbility):
-        abilities = [ability_attr]
-    elif isinstance(ability_attr, (list, tuple)):
-        abilities = [ab for ab in ability_attr if isinstance(ab, PassiveAbility)]
-    else:
+def _passive_abilities(card, trigger: AbilityTrigger) -> list[PassiveAbility]:
+    """Return passive abilities on a card that match the requested trigger."""
+    abilities = getattr(card, "ability", [])
+    if isinstance(abilities, PassiveAbility):
+        abilities = [abilities]
+    elif not isinstance(abilities, (list, tuple)):
         return []
-
-    return [ab for ab in abilities if ab.abilityTrigger == trigger]
+    return [
+        ability
+        for ability in abilities
+        if isinstance(ability, PassiveAbility) and ability.abilityTrigger == trigger
+    ]
 
 
 def _has_passive_ability(card, trigger: AbilityTrigger) -> bool:
     """Check if a card has a passive ability with the given trigger."""
-    return bool(_get_matching_passive_abilities(card, trigger))
+    return bool(_passive_abilities(card, trigger))
 
 
 def trigger_passive_ability(card, action, state, trigger: AbilityTrigger) -> None:
@@ -56,17 +55,15 @@ def trigger_passive_ability(card, action, state, trigger: AbilityTrigger) -> Non
     if _is_tool_card(card) and is_tools_suppressed(state):
         return
 
-    matching = _get_matching_passive_abilities(card, trigger)
-    if not matching:
+    handler = getattr(card, "use_ability", None)
+    if not callable(handler):
         return
 
-    if not hasattr(card, "use_ability") or not callable(getattr(card, "use_ability")):
-        return
-
-    card.use_ability(action, state)
-    ability_name = matching[0].name if getattr(matching[0], "name", None) else "Unknown"
-    card_name = card.name if hasattr(card, "name") else "Unknown"
-    state.auto_events.append(f"Passive ability triggered: {card_name}'s {ability_name}.")
+    for ability in _passive_abilities(card, trigger):
+        handler(action, state)
+        ability_name = ability.name if ability.name else "Unknown"
+        card_name = card.name if hasattr(card, "name") else "Unknown"
+        state.auto_events.append(f"Passive ability triggered: {card_name}'s {ability_name}.")
 
 
 def trigger_attack_abilities(action, state) -> None:
@@ -84,10 +81,14 @@ def trigger_attack_abilities(action, state) -> None:
         action: The AttackAction or EffectAction being performed
         state: Current game state
     """
-    # Trigger source's ATTACKING ability (unless suppressed by opponent's active, e.g., Midnight Fluttering)
+    # Trigger the attacking side's in-play abilities. Opposing effects such as
+    # Midnight Fluttering suppress only the Active Pokemon's abilities.
     source_player = current_player(state)
-    if not is_active_ability_suppressed(source_player, state):
-        trigger_passive_ability(action.source, action, state, AbilityTrigger.ATTACKING)
+    source_active_suppressed = is_active_ability_suppressed(source_player, state)
+    for card in current_all_pokemon(state):
+        if source_active_suppressed and card in source_player.active:
+            continue
+        trigger_passive_ability(card, action, state, AbilityTrigger.ATTACKING)
 
     tools_suppressed = is_tools_suppressed(state)
 
@@ -104,8 +105,13 @@ def trigger_attack_abilities(action, state) -> None:
                 continue
             trigger_passive_ability(card, action, state, AbilityTrigger.ATTACKED)
 
-    # Trigger opponent Pokemon's ATTACKED abilities
+    # Trigger opponent Pokemon's ATTACKED abilities, respecting suppression of
+    # the opponent's Active Pokemon while leaving Benched abilities available.
+    target_player = opponent_player(state)
+    target_active_suppressed = is_active_ability_suppressed(target_player, state)
     for card in opponent_all_pokemon(state):
+        if target_active_suppressed and card in target_player.active:
+            continue
         trigger_passive_ability(card, action, state, AbilityTrigger.ATTACKED)
 
     # Trigger stadium's ATTACKING abilities

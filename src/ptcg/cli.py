@@ -1,4 +1,4 @@
-"""Command-line entry point for running and inspecting Pokemon TCG simulations."""
+"""Command-line entry point for simulations, utilities, and interactive matches."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from ptcg.core.action import Action
 from ptcg.core.card import (
@@ -99,8 +99,48 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _positive_int(value: str) -> int:
+    parsed = int(value)
+    if parsed <= 0:
+        raise argparse.ArgumentTypeError("must be greater than zero")
+    return parsed
+
+
+def build_play_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ptcg play",
+        description="Play an interactive Pokemon TCG match against a built-in policy.",
+    )
+    parser.add_argument("--deck", help="Deck name or path for the human player.")
+    parser.add_argument("--opponent-deck", help="Deck name or path for the opponent.")
+    parser.add_argument("--seed", type=int, default=0, help="Random seed. Defaults to 0.")
+    parser.add_argument(
+        "--max-steps",
+        type=_positive_int,
+        default=1000,
+        help="Maximum number of engine actions. Defaults to 1000.",
+    )
+    parser.add_argument(
+        "--opponent-policy",
+        choices=("first", "random"),
+        default="random",
+        help="Opponent action policy. Defaults to random.",
+    )
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="Record the game with the engine recorder.",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose engine logging.",
+    )
+    return parser
+
+
 def build_subcommand_parser() -> argparse.ArgumentParser:
-    """Build the subcommand parser for run, play, cards, decks, and bench."""
+    """Build the subcommand parser for run, cards, decks, and bench."""
     parser = argparse.ArgumentParser(
         prog="ptcg",
         description="Pokemon TCG engine CLI.",
@@ -109,23 +149,6 @@ def build_subcommand_parser() -> argparse.ArgumentParser:
 
     run_parser = subparsers.add_parser("run", help="Run a Pokemon TCG simulation.")
     _add_run_arguments(run_parser)
-
-    play_parser = subparsers.add_parser("play", help="Play an interactive game in the terminal.")
-    play_parser.add_argument("--deck1", help="Deck name or path for Player 1 (you).")
-    play_parser.add_argument("--deck2", help="Deck name or path for Player 2 (opponent).")
-    play_parser.add_argument("--seed", type=int, default=0, help="Random seed. Defaults to 0.")
-    play_parser.add_argument(
-        "--opponent",
-        choices=("first", "random"),
-        default="first",
-        help="Opponent action policy. Defaults to first.",
-    )
-    play_parser.add_argument(
-        "--max-steps",
-        type=int,
-        default=1000,
-        help="Maximum number of actions before stopping. Defaults to 1000.",
-    )
 
     cards_parser = subparsers.add_parser("cards", help="Search and list implemented cards.")
     cards_parser.add_argument("--set", dest="set_name", help="Filter by set code (e.g. PAF, SVI).")
@@ -198,7 +221,7 @@ def select_action(actions: Sequence[Action], policy: str, rng: random.Random) ->
 def describe_action(action: Action) -> str:
     try:
         return action.to_nl()
-    except Exception:
+    except Exception:  # noqa: BLE001 - action renderers are third-party card code
         return repr(action)
 
 
@@ -207,7 +230,7 @@ def _get_base_hp(pokemon: PokemonCard) -> int:
     if cls not in _BASE_HP_CACHE:
         try:
             _BASE_HP_CACHE[cls] = int(cls().hp)
-        except Exception:
+        except Exception:  # noqa: BLE001 - isolate cards with custom constructors
             _BASE_HP_CACHE[cls] = int(getattr(pokemon, "hp", 0))
     return _BASE_HP_CACHE[cls]
 
@@ -236,7 +259,7 @@ def _format_pokemon(pokemon: PokemonCard) -> str:
     return f"{pokemon.name} (HP {current_hp}/{max_hp}, dmg {damage}){suffix}"
 
 
-def format_board_state(state: State, viewer: Optional[PlayerId] = None) -> str:
+def format_board_state(state: State, viewer: PlayerId | None = None) -> str:
     """Format a compact, readable terminal summary of the current game state."""
     viewer_id = viewer or state.turn or PlayerId.PLAYER1
     if viewer_id == PlayerId.PLAYER2:
@@ -311,9 +334,9 @@ def prompt_human_action(
     actions: Sequence[Action],
     state: State,
     info: dict[str, Any],
-    viewer: Optional[PlayerId] = None,
-    input_fn: Optional[Callable[[str], str]] = None,
-) -> Optional[Action]:
+    viewer: PlayerId | None = None,
+    input_fn: Callable[[str], str] | None = None,
+) -> Action | None:
     """Render board state and legal actions, then read a valid human choice.
 
     Returns the chosen Action, or None if the user chooses to quit.
@@ -524,9 +547,9 @@ def _matches_type_filter(card: Card, type_filter: str) -> bool:
 
 
 def query_cards(
-    set_name: Optional[str] = None,
-    card_type: Optional[str] = None,
-    search: Optional[str] = None,
+    set_name: str | None = None,
+    card_type: str | None = None,
+    search: str | None = None,
 ) -> list[dict[str, str]]:
     """Query implemented cards from the registry with optional filters."""
     results: list[dict[str, str]] = []
@@ -839,7 +862,7 @@ def bench(args: argparse.Namespace) -> int:
                 p2_wins += 1
             else:
                 draws_or_timeouts += 1
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - report per-seed simulation errors
             errors += 1
             error_details.append(f"seed={game_seed}: {type(exc).__name__}: {exc}")
 
@@ -878,15 +901,33 @@ def bench(args: argparse.Namespace) -> int:
     return 0 if errors == 0 else 1
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def run_play(args: argparse.Namespace) -> int:
+    from ptcg.console import PlayConfig, RichTerminal, run_interactive
+
+    config = PlayConfig(
+        deck=args.deck,
+        opponent_deck=args.opponent_deck,
+        opponent_policy=args.opponent_policy,
+        seed=args.seed,
+        max_steps=args.max_steps,
+        record=args.record,
+        verbose=args.verbose,
+    )
+    result = run_interactive(config, RichTerminal())
+    return result.exit_code
+
+
+def main(argv: Sequence[str] | None = None) -> int:
     argv_list = list(sys.argv[1:]) if argv is None else list(argv)
 
-    if argv_list and argv_list[0] in SUBCOMMANDS:
+    if argv_list and argv_list[0] == "play":
+        return run_play(build_play_parser().parse_args(argv_list[1:]))
+
+    if argv_list and argv_list[0] in ("run", "cards", "decks", "bench"):
         parser = build_subcommand_parser()
         args = parser.parse_args(argv_list)
         handlers = {
             "run": run,
-            "play": play,
             "cards": cards,
             "decks": decks,
             "bench": bench,

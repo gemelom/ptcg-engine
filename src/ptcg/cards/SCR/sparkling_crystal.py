@@ -99,7 +99,9 @@ class SCR142SparklingCrystal(ToolCard):
             if check_energy(list(attack.cost), list(host.energy)):
                 continue
             if self.can_use_with_discount(attack.cost, host.energy):
-                actions.extend([AttackAction(state.turn, host, attack, target) for target in targets])
+                actions.extend(
+                    [AttackAction(state.turn, host, attack, target) for target in targets]
+                )
 
         return actions
 

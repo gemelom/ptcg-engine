@@ -1,56 +1,58 @@
 # ptcg-engine
 
-Clean Python game engine for Pokemon TCG simulations.
+[![CI](https://github.com/gemelom/ptcg-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/gemelom/ptcg-engine/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
+[![Status: Alpha](https://img.shields.io/badge/status-alpha-f59e0b.svg)](#project-status)
 
-The distribution package is `ptcg-engine`; the import package is `ptcg`.
-This repository intentionally contains only engine code:
-
-- `ptcg.core`
-- `ptcg.cards`
-- `ptcg.utils`
-- bundled deck fixtures in `ptcg.decks`
-
-Agents, benchmarks, backend services, and frontend code live outside this package.
-
-## Status
-
-This project is in alpha. The engine can run deterministic simulations with the bundled
-decks, but the supported card pool and rule coverage are still limited to the implemented
-cards in `ptcg.cards`.
-
-## Installation
-
-Install from a local checkout:
-
-```bash
-uv sync
-```
-
-For editable development with standard Python tooling:
-
-```bash
-python -m pip install -e .
-```
+A deterministic, headless Python engine for simulating Pokémon Trading Card Game
+matches.
 
 ## Quick Start
 
-Run a complete simulated game with the default decks:
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv run ptcg --quiet
+git clone https://github.com/gemelom/ptcg-engine.git
+cd ptcg-engine
+uv tool install --editable .
 ```
 
-The module entry point is also available:
+Then start a match:
+
+```
+ptcg play
+```
+
+## Interactive CLI
+
+Play as Player 1 against the built-in random or first-action policy:
 
 ```bash
-uv run python -m ptcg --quiet
+ptcg play \
+  --deck charizard_ex \
+  --opponent-deck miraidon_ex \
+  --opponent-policy random \
+  --seed 42
 ```
 
-Run with explicit decks and a random action policy:
+The interactive command loop shows a player-safe board, your hand, recent public
+events, and the currently legal actions. Enter an action number to play it. Card
+selection prompts use candidate numbers separated by spaces or commas.
 
-```bash
-uv run ptcg --deck1 charizard_ex --deck2 miraidon_ex --seed 42 --policy random
-```
+| Command | Purpose |
+| --- | --- |
+| `<number>` | Execute a legal action |
+| `<n1> <n2>` | Select one or more card candidates when prompted |
+| `board` / `hand` | Reprint the public board or your hand |
+| `inspect <area> <number>` | Show public card details |
+| `help` | Show the complete command reference |
+| `quit` | Confirm and leave the current game |
+
+The opponent's hand and all deck and Prize identities remain hidden. Opponent
+actions advance automatically until the next human decision. Interactive games do
+not support undo or resuming an unfinished match; `--record` saves an aborted event
+log when a recorded game is stopped early.
 
 ## Python API
 
@@ -58,26 +60,32 @@ uv run ptcg --deck1 charizard_ex --deck2 miraidon_ex --seed 42 --policy random
 from ptcg import PokemonTCG
 
 env = PokemonTCG(seed=42, deck1="charizard_ex", deck2="miraidon_ex")
-obs, reward, done, info = env.reset()
+observation, reward, done, info = env.reset()
 
 while not done:
-    actions = info["raw_available_actions"]
-    action = actions[0]
-    obs, reward, done, info = env.step(action)
+    legal_actions = info["raw_available_actions"]
+    action = legal_actions[0]  # replace with your policy or agent
+    observation, reward, done, info = env.step(action)
 
-print(info["winner"])
+print("Winner:", info["winner"])
 ```
 
-The environment follows a Gym-like shape:
+The environment follows a compact Gym-like contract:
 
-- `reset()` returns `(obs, reward, done, info)`.
-- `step(action)` advances the game and returns `(obs, reward, done, info)`.
-- `info["raw_available_actions"]` contains the valid engine action objects.
+| API | Purpose |
+| --- | --- |
+| `reset()` | Start a game and return `(observation, reward, done, info)` |
+| `step(action)` | Apply one legal action and return the next transition |
+| `info["raw_available_actions"]` | Inspect the currently legal engine action objects |
+| `observation` | Read a detached, player-relative view with hidden information masked |
 
-## Decks
+For engine debugging only, `PokemonTCG(expose_full_state=True)` adds the mutable
+`State` object to `info["full_state"]`. Do not enable it for agents that must respect
+hidden information.
 
-Bundled deck fixtures live in `src/ptcg/decks` and can be referenced by name without
-the `.txt` suffix:
+## Included Deck Fixtures
+
+Bundled deck fixtures live in `src/ptcg/decks` and can be selected by name:
 
 - `charizard_ex`
 - `gholdengo_ex`
@@ -85,64 +93,28 @@ the `.txt` suffix:
 - `lugia_archeops`
 - `gardevori_ex`
 
-You can also pass a path to a deck text file:
+You can also pass a deck text file directly:
 
 ```bash
-uv run ptcg --deck1 ./my_deck.txt --deck2 charizard_ex
+ptcg --deck1 ./my_deck.txt --deck2 charizard_ex --seed 7
 ```
 
-## Development
+Decks are validated before setup so malformed lists fail with actionable errors.
 
-Install dependencies:
+## Contributing
 
-```bash
-uv sync
-```
+Contributions are welcome. High-impact places to help include:
 
-Run tests:
+- implementing a missing card with direct rule tests;
+- reproducing and fixing edge-case interactions;
+- adding state invariants, property tests, or long-game simulations;
+- extending static typing from the core into cards and utilities;
+- improving examples, API documentation, and integrations.
 
-```bash
-uv run pytest
-```
+## License and Disclaimer
 
-Run tests with line coverage:
-
-```bash
-uv run pytest --cov=ptcg
-```
-
-Report card-specific rule coverage from pytest markers:
-
-```bash
-uv run python scripts/card_test_coverage.py --fail-on-unknown
-```
-
-Card tests can use `@pytest.mark.card(...)` and `@pytest.mark.card_coverage(...)`
-to record which implemented card IDs and behavior features they exercise. This report is
-separate from line coverage: it tracks rule-focused coverage for implemented cards.
-
-Preset deck smoke tests live in `tests/test_preset_decks.py` and load each bundled deck
-against itself for a short deterministic run.
-
-Run lint checks:
-
-```bash
-uv run ruff check .
-```
-
-Build distributions:
-
-```bash
-uv build
-```
-
-## Project Boundaries
-
-This package provides a simulation engine and card implementations. It does not include
-training agents, benchmark runners, a backend service, or a frontend application.
-
-## Disclaimer
+The source code is available under the [MIT License](LICENSE).
 
 This is an unofficial fan/developer project. It is not affiliated with, endorsed by, or
-sponsored by Nintendo, The Pokemon Company, Creatures, or Game Freak. Pokemon and Pokemon
-TCG are trademarks of their respective owners.
+sponsored by Nintendo, The Pokémon Company, Creatures, or Game Freak. Pokémon and
+Pokémon TCG are trademarks of their respective owners.

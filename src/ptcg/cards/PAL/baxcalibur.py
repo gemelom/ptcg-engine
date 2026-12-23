@@ -134,9 +134,7 @@ class PAL060Baxcalibur(PokemonCard):
             return
         energy_card = chosen_energy[0]
 
-        target_tips = (
-            f"Choose 1 of your Pokémon to attach {energy_card.name} to."
-        )
+        target_tips = f"Choose 1 of your Pokémon to attach {energy_card.name} to."
         target_actions = choose_card_actions(
             player.id, player.id, 1, 1, all_pokemon, tips=target_tips, source=self
         )

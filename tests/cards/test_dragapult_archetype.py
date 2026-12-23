@@ -23,7 +23,6 @@ from tests.helpers.cards import make_card
 from tests.helpers.generator_driver import drive_choices
 from tests.helpers.state_builder import PlayerZones, make_state
 
-
 # =============================================================================
 # Audited Dragapult Line Fixes (TWM-128, TWM-129, TWM-200)
 # =============================================================================
@@ -285,7 +284,9 @@ def test_dusclops_cursed_blast_from_active_forces_replacement_and_will_o_wisp():
     d2.abilityUsed = True
     state2 = make_state(
         PlayerZones(left=[make_card("SVE-005")], prize=[make_card("SVE-005")], active=[d2]),
-        PlayerZones(left=[make_card("SVE-002")], prize=[make_card("SVE-002")], active=[make_card("PAF-054")]),
+        PlayerZones(
+            left=[make_card("SVE-002")], prize=[make_card("SVE-002")], active=[make_card("PAF-054")]
+        ),
     )
     assert d2.get_actions(state2) == []
 
@@ -363,9 +364,7 @@ def test_dusknoir_evolution_shadow_bind_and_negative_cases():
     rare_candy = make_card("PAF-089")
 
     # Rare Candy works from Duskull; normal evolve works from Dusclops
-    state = make_state(
-        PlayerZones(hand=[dusknoir, rare_candy], active=[duskull], bench=[dusclops])
-    )
+    state = make_state(PlayerZones(hand=[dusknoir, rare_candy], active=[duskull], bench=[dusclops]))
     assert check_evolve(dusknoir, state) == [dusclops]
     assert len(rare_candy.get_actions(state)) == 1
 
@@ -373,7 +372,9 @@ def test_dusknoir_evolution_shadow_bind_and_negative_cases():
     dusknoir.abilityUsed = True
     state2 = make_state(
         PlayerZones(left=[make_card("SVE-005")], prize=[make_card("SVE-005")], active=[dusknoir]),
-        PlayerZones(left=[make_card("SVE-002")], prize=[make_card("SVE-002")], active=[make_card("PAF-054")]),
+        PlayerZones(
+            left=[make_card("SVE-002")], prize=[make_card("SVE-002")], active=[make_card("PAF-054")]
+        ),
     )
     assert dusknoir.get_actions(state2) == []
 
@@ -466,7 +467,9 @@ def test_crispin_single_energy_type_only_adds_to_hand_and_negative_supporter_use
     state = make_state(PlayerZones(hand=[crispin], left=[fire1, fire2], active=[dreepy]))
 
     # Only 1 prompt because no different-type basic energy remains
-    drive_choices(crispin.reduce_action(crispin.get_actions(state)[0], state), [lambda _info: [fire1]])
+    drive_choices(
+        crispin.reduce_action(crispin.get_actions(state)[0], state), [lambda _info: [fire1]]
+    )
     assert fire1 in state.player1.hand
     assert dreepy.energy == []
 
@@ -884,7 +887,9 @@ def test_dragapult_ex_preset_deck_composition_and_games():
                 break
             actions = info["raw_available_actions"]
             non_pass = [a for a in actions if not isinstance(a, PassTurn)]
-            action = rng.choice(non_pass) if (non_pass and rng.random() < 0.85) else rng.choice(actions)
+            action = (
+                rng.choice(non_pass) if (non_pass and rng.random() < 0.85) else rng.choice(actions)
+            )
             _obs, _reward, done, info = env.step(action)
             steps += 1
         assert steps >= 100 or done
