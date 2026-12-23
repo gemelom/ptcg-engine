@@ -1,0 +1,28 @@
+Pokémon: 16
+3 Chien-Pao ex PAL 61
+3 Frigibax PAL 57
+3 Baxcalibur PAL 60
+2 Bidoof CRZ 111
+2 Bibarel BRS 121
+1 Radiant Greninja ASR 46
+1 Iron Hands ex PAR 248
+1 Manaphy BRS 41
+
+Trainer: 34
+4 Irida ASR 147
+2 Ciphermaniac's Codebreaking TEF 145
+2 Iono PAF 80
+1 Boss's Orders PAL 265
+4 Buddy-Buddy Poffin TEF 144
+3 Nest Ball PAF 84
+4 Ultra Ball PAF 91
+4 Rare Candy PAF 89
+4 Superior Energy Retrieval PAL 189
+1 Earthen Vessel PAR 163
+1 Super Rod PAL 188
+1 Prime Catcher TEF 157
+3 PokéStop PGO 68
+
+Energy: 10
+9 Basic {W} Energy SVE 3
+1 Basic {L} Energy SVE 4
